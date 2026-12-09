@@ -81,3 +81,18 @@ test('vehicle dropdowns come only from the database and pre-select from the OCR 
   assert.ok(names.includes('myvi_g1_10_13') && names.includes('myvi_g2_13'))
   assert.equal(matchVehicleText(db, '2011 Perodua Myvi 1.3').generation, '')
 })
+
+test('a named part plus labour is a bundle, not a labour-only line', () => {
+  const alternator = assess('Alternator + upah', 50000, 'myvi_g1_10_13')
+  assert.equal(alternator.charge, 'parts_and_labour_bundled')
+  assert.equal(alternator.benchmarkId, 'bm_alt_g1_g2_13_bundled')
+  assert.equal(alternator.status, 'within')
+  assert.equal(assess('Alternator + upah', 99000, 'myvi_g1_10_13').status, 'above')
+  assert.equal(assess('Absorber belakang sepasang + upah', 24000).charge, 'parts_and_labour_bundled')
+})
+
+test('a line that leads with a labour word stays labour only', () => {
+  assert.equal(assess('Upah tukar alternator', 12000, 'myvi_g1_10_13').charge, 'labour_only')
+  assert.equal(assess('Pasang absorber belakang sepasang', 8000).charge, 'labour_only')
+  assert.equal(assess('Upah', 8000).reason, 'repair-must-be-named')
+})

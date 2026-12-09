@@ -20,6 +20,8 @@ Input type: screenshot of the printout text rendered at 20 px monospace and uplo
 | 2 | all, none marked unclear | yes | Above Normal Range | 1.8 s |
 | 3 | all, none marked unclear | yes | Cannot Benchmark Yet | 1.8 s |
 
+A synthetic phone-style photo of printout 2 (4032 x 3024 JPEG, rotated, in perspective, uneven light, slight blur) also read the amount and total exactly in 2.3 s. OCR read the "+" in the description as "t", which the Verify step lets the driver fix.
+
 A blurred, rotated, low-contrast image left the workshop and total blank and marked unclear. A blank image offered **Try again** and **Retake or replace photo**.
 
 ## Rehearsal on the demo phone

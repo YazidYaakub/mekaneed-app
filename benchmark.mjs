@@ -26,7 +26,7 @@ const phraseHits = (text, phrase) => new RegExp(String.raw`(?<![\p{L}\p{N}])${es
 const has = (text, words) => words.some(word => phraseHits(text, word))
 
 const PART_WORDS = ['tukar', 'ganti', 'replace', 'replacement', 'change', 'new', 'baru', 'part', 'parts', 'barang', 'alat ganti', 'spare part', 'sparepart', 'genuine', 'original', 'asli', 'aftermarket', 'used', 'terpakai', 'halfcut', 'recond', 'reconditioned', 'supply']
-const LABOUR_LEAD = /^\s*(?:upah|labour|labor|workmanship|caj pasang|installation(?: fee| charge)?|service charge)\b/i
+const LABOUR_LEAD = /^\s*(?:upah|labour|labor|workmanship|caj pasang|pasang|pemasangan|install|installation(?: fee| charge)?|service charge)\b/i
 const PAIR = ['pair', 'sepasang', 'both', 'kiri kanan', 'kiri & kanan', 'left and right', '2 biji', '2 pcs', '2pcs']
 const SINGLE = ['1 biji', '1 pc', '1 pcs', '1pc', 'satu biji', 'piece', 'each', 'sebelah', 'seunit', '1 unit']
 const SET4 = ['4 biji', '4 pcs', '4pcs', 'full set', 'set penuh', 'semua', 'all 4']
@@ -62,11 +62,13 @@ function findRepair(text, db) {
   return { repairId: [...repairs][0] ?? [...ids][0] }
 }
 
-export function classifyCharge(description, text) {
-  const labour = labourWording(text)
-  if (!labour) return 'parts_only'
-  if (LABOUR_LEAD.test(description) || !has(text, PART_WORDS)) return 'labour_only'
-  return 'parts_and_labour_bundled'
+// A line that leads with a labour word ("Upah pasang absorber") is labour only. A line that names the
+// part or a replacement and also mentions labour ("Alternator + upah") is a bundle. Labour wording with
+// no part and no named repair stays labour only, so it needs a repair name before it can be checked.
+export function classifyCharge(description, text, repairNamed = false) {
+  if (!labourWording(text)) return 'parts_only'
+  if (LABOUR_LEAD.test(description)) return 'labour_only'
+  return repairNamed || has(text, PART_WORDS) ? 'parts_and_labour_bundled' : 'labour_only'
 }
 
 export function labourWording(text) {
@@ -126,8 +128,8 @@ export function assessLineItem(item, vehicleId, db) {
   if (!Number.isInteger(item.amountSen)) return cannot('amount-missing')
 
   const { text, pairMatch } = normaliseLine(description)
-  const charge = classifyCharge(description, text)
   const repair = findRepair(text, db)
+  const charge = classifyCharge(description, text, !repair.error)
   if (repair.error) {
     return cannot(charge === 'labour_only' && repair.error === 'repair-unidentified' ? 'repair-must-be-named' : repair.error, { charge })
   }
