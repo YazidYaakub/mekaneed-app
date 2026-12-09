@@ -28,6 +28,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node --test *.test.mjs
       - run: node build.mjs
 
@@ -143,16 +144,19 @@ jobs:
           headers_match() {
             case "$1" in
               index.html)
-                grep -qiE "^content-security-policy: .*connect-src 'none'.*frame-ancestors 'none'" "$2" &&
+                grep -qiE "^content-security-policy: .*connect-src 'self'.*frame-ancestors 'none'" "$2" &&
                   grep -qiE '^referrer-policy:[[:space:]]*no-referrer[[:space:]]*$' "$2" &&
                   grep -qiE '^x-content-type-options:[[:space:]]*nosniff[[:space:]]*$' "$2"
                 ;;
               *.mjs) grep -qiE '^content-type:[[:space:]]*(application|text)/javascript([;[:space:]]|$)' "$2" ;;
             esac
           }
-          for expected in .vercel/output/static/release.json dist/*; do
-            asset="${expected##*/}"
-            download="$RUNNER_TEMP/mekaneed-$asset"
+          files=(.vercel/output/static/release.json)
+          while IFS= read -r file; do files+=("$file"); done < <(find dist -type f | LC_ALL=C sort)
+          for expected in "${files[@]}"; do
+            asset="${expected#dist/}"
+            [[ "$expected" == .vercel/* ]] && asset="release.json"
+            download="$RUNNER_TEMP/mekaneed-${asset//\//-}"
             for attempt in {1..6}; do
               if curl --fail --silent --show-error --max-time 20 -H 'Cache-Control: no-cache' \
                 "https://mekaneed-app.vercel.app/$asset?release=$GITHUB_SHA&check=$attempt" \

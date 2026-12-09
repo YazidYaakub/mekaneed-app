@@ -1,30 +1,29 @@
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
+import { assets } from './assets.mjs'
 
 const port = Number(process.argv[2] ?? 4173)
-const files = new Map([
-  ['/', ['index.html', 'text/html']],
-  ['/styles.css', ['styles.css', 'text/css']],
-  ['/app.mjs', ['app.mjs', 'text/javascript']],
-  ['/review.mjs', ['review.mjs', 'text/javascript']],
-  ['/quotation-input.mjs', ['quotation-input.mjs', 'text/javascript']],
-  ['/comparison.mjs', ['comparison.mjs', 'text/javascript']],
-])
+const files = new Map(assets.flatMap(asset => [[`/${asset.file}`, asset], ...(asset.route ? [[asset.route, asset]] : [])]))
+const headers = {
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; img-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+}
 
 const server = createServer(async (request, response) => {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     response.writeHead(405, { Allow: 'GET, HEAD' }).end()
     return
   }
-  const route = files.get((request.url ?? '').split('?')[0])
-  if (!route) {
+  const asset = files.get((request.url ?? '').split('?')[0])
+  if (!asset) {
     response.writeHead(404).end('Not found')
     return
   }
-  const [filename, type] = route
   try {
-    const contents = await readFile(new URL(filename, import.meta.url))
-    response.writeHead(200, { 'Content-Type': type + '; charset=utf-8' })
+    const contents = await readFile(new URL(asset.from ?? asset.file, import.meta.url))
+    const type = asset.type.startsWith('text/') || asset.type === 'application/json' ? `${asset.type}; charset=utf-8` : asset.type
+    response.writeHead(200, { ...headers, 'Content-Type': type })
     response.end(request.method === 'HEAD' ? undefined : contents)
   } catch {
     response.writeHead(500).end('Could not load the demo file')

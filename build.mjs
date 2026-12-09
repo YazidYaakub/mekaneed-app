@@ -1,8 +1,19 @@
 import { copyFile, mkdir, rm } from 'node:fs/promises'
+import { dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { assets } from './assets.mjs'
 
 const output = new URL('./dist/', import.meta.url)
-const assets = ['index.html', 'styles.css', 'app.mjs', 'review.mjs', 'comparison.mjs', 'quotation-input.mjs']
 
 await rm(output, { recursive: true, force: true })
 await mkdir(output)
-await Promise.all(assets.map(asset => copyFile(new URL(asset, import.meta.url), new URL(asset, output))))
+for (const asset of assets) {
+  const target = fileURLToPath(new URL(asset.file, output))
+  await mkdir(dirname(target), { recursive: true })
+  try {
+    await copyFile(new URL(asset.from ?? asset.file, import.meta.url), target)
+  } catch (error) {
+    console.error(`Could not copy ${asset.from ?? asset.file}. Run "npm ci" first. ${error.message}`)
+    process.exit(1)
+  }
+}
